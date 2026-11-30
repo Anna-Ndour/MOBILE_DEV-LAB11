@@ -27,7 +27,20 @@ export default function ContactDetail() {
       <Text style={styles.name}>{contact.name}</Text>
       <Text style={styles.program}>{contact.program}</Text>
 
-      <Pressable style={styles.button} onPress={() => router.navigate("/contacts/chat")}>
+      {/* open the chat with this contact's info as route params */}
+      <Pressable
+        style={styles.button}
+        onPress={() =>
+          router.navigate({
+            pathname: "/contacts/chat",
+            params: {
+              contactId: contact.id,
+              contactName: contact.name,
+              contactProgram: contact.program,
+            },
+          })
+        }
+      >
         <Text style={styles.buttonLabel}>Send a message</Text>
       </Pressable>
     </View>
