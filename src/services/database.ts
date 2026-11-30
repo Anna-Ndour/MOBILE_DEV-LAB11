@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/services/supabase";
+import { sendPushNotificationToUsers } from "@/services/notifications";
 import type {
   ConversationRow,
   MessageRow,
@@ -220,11 +221,13 @@ export async function sendMessage(input: NewMessageInput): Promise<MessageRow> {
 
   const insertedMessage = data as MessageRow;
 
+  const previewText = getPreviewText(input);
+
   // Best-effort update of conversation metadata for conversation list previews.
   const { error: convError } = await supabase
     .from("conversations")
     .update({
-      last_message_text: getPreviewText(input),
+      last_message_text: previewText,
       last_message_at: insertedMessage.created_at,
       updated_at: insertedMessage.created_at,
     })
@@ -236,9 +239,53 @@ export async function sendMessage(input: NewMessageInput): Promise<MessageRow> {
     );
   }
 
-  // TODO(Member 3): Trigger remote push notification to the other participants
-  // in `input.conversationId` using their `users.push_token` values
-  // (e.g., via `getUsersByIds(...)` + Expo Push API / Edge Function).
+  // Trigger remote push notification to the other participants in `input.conversationId`
+  // as a non-blocking best-effort call so push errors never block message insertion.
+  void (async () => {
+    try {
+      const [{ data: convData, error: convFetchError }, sender] =
+        await Promise.all([
+          supabase
+            .from("conversations")
+            .select("participant_ids")
+            .eq("id", input.conversationId)
+            .maybeSingle(),
+          getUserById(input.senderId).catch(() => null),
+        ]);
+
+      if (convFetchError || !convData) {
+        return;
+      }
+
+      const participantIds = (
+        (convData as Pick<ConversationRow, "participant_ids">)
+          .participant_ids ?? []
+      ).filter((id) => id !== input.senderId);
+
+      if (participantIds.length === 0) {
+        return;
+      }
+
+      const senderName = sender?.name ?? "New Message";
+
+      await sendPushNotificationToUsers({
+        recipientUserIds: participantIds,
+        title: senderName,
+        body: previewText,
+        data: {
+          conversationId: input.conversationId,
+          senderId: input.senderId,
+          senderName,
+          messageId: insertedMessage.id,
+        },
+      });
+    } catch (pushError) {
+      console.warn(
+        "[Database] Non-blocking push notification trigger failed:",
+        pushError
+      );
+    }
+  })();
 
   return insertedMessage;
 }
