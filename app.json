@@ -8,9 +8,11 @@
     "scheme": "mobiledevlab1",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.daust.messenger",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.daust.messenger",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -24,6 +26,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "expo-dev-client",
       "expo-router",
       [
         "expo-splash-screen",
