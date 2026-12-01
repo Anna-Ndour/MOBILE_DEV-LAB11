@@ -9,10 +9,6 @@ import type {
   UserRow,
 } from "@/types/database";
 
-// =============================================================================
-// Users
-// =============================================================================
-
 export async function getUserById(userId: string): Promise<UserRow | null> {
   const { data, error } = await supabase
     .from("users")
@@ -78,12 +74,6 @@ export async function upsertUser(
   return data as UserRow;
 }
 
-/**
- * Persists (or clears) a user's Expo Push Token in `public.users.push_token`.
- *
- * TODO(Member 3): Call this after obtaining the device's Expo Push Token via
- * `expo-notifications` so remote pushes can target this user.
- */
 export async function updateUserPushToken(
   userId: string,
   pushToken: string | null
@@ -106,10 +96,6 @@ export async function updateUserPushToken(
 
   return data as UserRow;
 }
-
-// =============================================================================
-// Conversations
-// =============================================================================
 
 export async function getConversationsForUser(
   userId: string
@@ -174,10 +160,6 @@ export async function getOrCreateConversation(
   return created as ConversationRow;
 }
 
-// =============================================================================
-// Messages (CRUD + Supabase Realtime postgres_changes)
-// =============================================================================
-
 export async function getMessages(
   conversationId: string,
   limit = 100
@@ -204,12 +186,6 @@ function getPreviewText(input: NewMessageInput): string {
   return "📍 Location";
 }
 
-/**
- * Inserts a new message (text, photo, or location) into `public.messages`
- * and updates the parent conversation's `last_message_text` & `last_message_at`.
- *
- * Member 2: Call this from `chat.tsx` when sending a message.
- */
 export async function sendMessage(input: NewMessageInput): Promise<MessageRow> {
   const payload: Omit<MessageRow, "id" | "created_at"> = {
     conversation_id: input.conversationId,
@@ -303,13 +279,6 @@ export async function sendMessage(input: NewMessageInput): Promise<MessageRow> {
   return insertedMessage;
 }
 
-/**
- * Subscribes to incoming messages for a conversation using Supabase Realtime
- * `postgres_changes` (`INSERT` on `public.messages`).
- *
- * Member 2: Call inside a `useEffect` in `chat.tsx` and return the returned
- * unsubscribe function for cleanup.
- */
 export function subscribeToMessages(
   conversationId: string,
   onMessage: (message: MessageRow) => void
@@ -335,10 +304,7 @@ export function subscribeToMessages(
   };
 }
 
-// =============================================================================
-// Realtime Typing Indicator (Bonus Feature — Supabase Realtime Broadcast)
-// =============================================================================
-
+// Realtime typing indicator via Supabase Broadcast
 interface TypingChannelEntry {
   channel: RealtimeChannel;
   subscribed: boolean;
@@ -381,12 +347,6 @@ function getOrCreateTypingChannel(conversationId: string): TypingChannelEntry {
   return entry;
 }
 
-/**
- * Broadcasts a user's typing status for a conversation over Supabase Realtime.
- *
- * Member 2: Call `setTypingStatus(conversationId, currentUserId, true)` when
- * the user types (debounced), and `false` when they stop typing or send.
- */
 export async function setTypingStatus(
   conversationId: string,
   userId: string,
@@ -413,13 +373,6 @@ export async function setTypingStatus(
   }
 }
 
-/**
- * Subscribes to realtime typing status events for a conversation.
- * Returns an unsubscribe cleanup function suitable for `useEffect`.
- *
- * Member 2: Call inside `useEffect` in `chat.tsx`, ignore events where
- * `payload.userId === currentUserId`, and render the typing indicator UI.
- */
 export function subscribeToTypingStatus(
   conversationId: string,
   callback: (payload: TypingStatusPayload) => void

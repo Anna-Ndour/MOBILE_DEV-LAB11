@@ -10,7 +10,6 @@ function RootNavigator() {
   const segments = useSegments();
   const { session, userId, isLoading } = useAuth();
 
-  // Redirect between /auth and the main app based on Supabase Auth session.
   useEffect(() => {
     if (isLoading) return;
     const inAuthScreen = segments[0] === "auth";
@@ -22,7 +21,6 @@ function RootNavigator() {
     }
   }, [session, isLoading, segments, router]);
 
-  // Register push notifications for the signed-in user and handle taps.
   useEffect(() => {
     if (!userId) return;
 

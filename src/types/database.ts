@@ -7,10 +7,6 @@ export interface UserRow {
   name: string;
   program: string | null;
   avatar_url: string | null;
-  /**
-   * TODO(Member 3): Populate via `updateUserPushToken(userId, pushToken)` in
-   * `src/services/database.ts` after registering for Expo Push Notifications.
-   */
   push_token: string | null;
   created_at: string;
   updated_at: string;
@@ -74,10 +70,6 @@ export interface TypingStatusPayload {
   updatedAt: string;
 }
 
-/**
- * Maps a Supabase `messages` row into the UI `Message` union type consumed by
- * `src/components/Bubble.tsx` and the chat screen.
- */
 export function mapMessageRowToUiMessage(
   row: MessageRow,
   currentUserId: string

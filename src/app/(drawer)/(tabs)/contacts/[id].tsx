@@ -67,7 +67,6 @@ export default function ContactDetail() {
       <Text style={styles.name}>{contact.name}</Text>
       <Text style={styles.program}>{contact.program}</Text>
 
-      {/* open the chat with this contact's info as route params */}
       <Pressable
         style={styles.button}
         onPress={() =>
