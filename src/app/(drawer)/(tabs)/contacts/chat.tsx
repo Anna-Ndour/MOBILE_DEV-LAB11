@@ -318,20 +318,22 @@ export default function Chat() {
       }
 
       const tempUri = result.assets[0].uri;
+      let photoUri = tempUri;
 
-      // Persist the photo to the app's document directory using modern expo-file-system API
-      const fileName = `photo_${Date.now()}.jpg`;
-      const sourceFile = new File(tempUri);
-      const persistentFile = new File(Paths.document, fileName);
+      if (Platform.OS !== "web") {
+        const fileName = `photo_${Date.now()}.jpg`;
+        const sourceFile = new File(tempUri);
+        const persistentFile = new File(Paths.document, fileName);
 
-      await sourceFile.copy(persistentFile);
+        await sourceFile.copy(persistentFile);
+        photoUri = persistentFile.uri;
+      }
 
-      // save the photo message in Supabase
       const row = await sendMessage({
         conversationId,
         senderId: currentUserId,
         kind: "photo",
-        uri: persistentFile.uri,
+        uri: photoUri,
       });
       addMessageIfNew(row);
       await safeHaptic("success");
