@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -6,21 +6,61 @@ import {
   FlatList,
   TextInput,
   Pressable,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link } from "expo-router";
-import { CONTACTS } from "@/data/contacts";
+import { Link, useFocusEffect } from "expo-router";
+import { CONTACTS, type Contact } from "@/data/contacts";
 import { ContactRow } from "@/components/ContactRow";
+import { useAuth } from "@/context/auth";
+import { getAllUsers } from "@/services/database";
 
 export default function Contacts() {
+  const { userId } = useAuth();
   const [query, setQuery] = useState("");
+  const [contacts, setContacts] = useState<Contact[]>(CONTACTS);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadUsers = async () => {
+        try {
+          const rows = await getAllUsers();
+          if (!active) return;
+
+          const mapped: Contact[] = rows
+            .filter((u) => u.id !== userId)
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              program: u.program ?? "DAUST Student",
+            }));
+
+          if (mapped.length > 0) {
+            setContacts(mapped);
+          }
+        } catch (error) {
+          console.warn("[Contacts] Falling back to static contacts:", error);
+        } finally {
+          if (active) setIsLoading(false);
+        }
+      };
+
+      void loadUsers();
+      return () => {
+        active = false;
+      };
+    }, [userId])
+  );
 
   const filtered = useMemo(
     () =>
-      CONTACTS.filter((c) =>
+      contacts.filter((c) =>
         c.name.toLowerCase().includes(query.trim().toLowerCase())
       ),
-    [query]
+    [contacts, query]
   );
 
   return (
@@ -61,7 +101,15 @@ export default function Contacts() {
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
-          <Text style={styles.empty}>No contact matches "{query}".</Text>
+          isLoading ? (
+            <View style={styles.loading}>
+              <ActivityIndicator size="small" color="#1a5276" />
+            </View>
+          ) : (
+            <Text style={styles.empty}>
+              No contact matches &ldquo;{query}&rdquo;.
+            </Text>
+          )
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -110,6 +158,10 @@ const styles = StyleSheet.create({
   separator: {
     height: 1,
     backgroundColor: "#e5e5e5",
+  },
+  loading: {
+    paddingVertical: 32,
+    alignItems: "center",
   },
   empty: {
     textAlign: "center",

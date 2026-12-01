@@ -1,15 +1,32 @@
 import { useEffect } from "react";
-import { Stack, useRouter } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
+import { Stack, useRouter, useSegments } from "expo-router";
 import * as Notifications from "expo-notifications";
+import { AuthProvider, useAuth } from "@/context/auth";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
 
-const CURRENT_USER_ID = "me";
-
-export default function RootLayout() {
+function RootNavigator() {
   const router = useRouter();
+  const segments = useSegments();
+  const { session, userId, isLoading } = useAuth();
 
+  // Redirect between /auth and the main app based on Supabase Auth session.
   useEffect(() => {
-    void registerForPushNotificationsAsync(CURRENT_USER_ID);
+    if (isLoading) return;
+    const inAuthScreen = segments[0] === "auth";
+
+    if (!session && !inAuthScreen) {
+      router.replace("/auth");
+    } else if (session && inAuthScreen) {
+      router.replace("/");
+    }
+  }, [session, isLoading, segments, router]);
+
+  // Register push notifications for the signed-in user and handle taps.
+  useEffect(() => {
+    if (!userId) return;
+
+    void registerForPushNotificationsAsync(userId);
 
     const receivedSubscription =
       Notifications.addNotificationReceivedListener((notification) => {
@@ -49,13 +66,32 @@ export default function RootLayout() {
       receivedSubscription.remove();
       responseSubscription.remove();
     };
-  }, [router]);
+  }, [router, userId]);
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color="#1a5276" />
+      </View>
+    );
+  }
 
   return (
     <Stack>
-      <Stack.Screen name="(drawer)"    options={{ headerShown: false }} />
-      <Stack.Screen name="new-message" options={{ presentation: "modal",
-                                                  title: "New message" }} />
+      <Stack.Screen name="auth" options={{ headerShown: false }} />
+      <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="new-message"
+        options={{ presentation: "modal", title: "New message" }}
+      />
     </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
   );
 }

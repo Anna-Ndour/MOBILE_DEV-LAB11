@@ -27,6 +27,19 @@ export async function getUserById(userId: string): Promise<UserRow | null> {
   return data as UserRow | null;
 }
 
+export async function getAllUsers(): Promise<UserRow[]> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw new Error(`Failed to fetch users list: ${error.message}`);
+  }
+
+  return (data ?? []) as UserRow[];
+}
+
 export async function getUsersByIds(userIds: string[]): Promise<UserRow[]> {
   if (userIds.length === 0) return [];
 

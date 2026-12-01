@@ -31,9 +31,7 @@ import {
   subscribeToTypingStatus,
 } from "@/services/database";
 import { MessageRow, mapMessageRowToUiMessage } from "@/types/database";
-
-// the user of this phone (seeded in Supabase)
-const CURRENT_USER_ID = "me";
+import { useAuth } from "@/context/auth";
 
 // stop "typing" after 2 seconds without a key press
 const TYPING_STOP_DELAY = 2000;
@@ -43,6 +41,8 @@ const TYPING_SAFETY_DELAY = 5000;
 
 export default function Chat() {
   const router = useRouter();
+  const { userId } = useAuth();
+  const currentUserId = userId ?? "me";
 
   // contact passed by the detail screen, Awa Diop (c1) by default
   const params = useLocalSearchParams<{
@@ -93,11 +93,11 @@ export default function Chat() {
       if (alreadyThere) {
         return prev;
       }
-      return [...prev, mapMessageRowToUiMessage(row, CURRENT_USER_ID)];
+      return [...prev, mapMessageRowToUiMessage(row, currentUserId)];
     });
 
     // the other user sent a message, so they are not typing anymore
-    if (row.sender_id !== CURRENT_USER_ID) {
+    if (row.sender_id !== currentUserId) {
       setOtherIsTyping(false);
     }
   };
@@ -115,7 +115,7 @@ export default function Chat() {
 
       try {
         const conversation = await getOrCreateConversation(
-          [CURRENT_USER_ID, contactId],
+          [currentUserId, contactId],
           contactName
         );
         if (cancelled) return;
@@ -129,7 +129,7 @@ export default function Chat() {
         if (cancelled) return;
 
         // history first, then any live message that arrived meanwhile
-        const loaded = rows.map((row) => mapMessageRowToUiMessage(row, CURRENT_USER_ID));
+        const loaded = rows.map((row) => mapMessageRowToUiMessage(row, currentUserId));
         setMessages((prev) => {
           const extra = prev.filter((m) => !loaded.some((l) => l.id === m.id));
           return [...loaded, ...extra];
@@ -156,7 +156,7 @@ export default function Chat() {
         unsubscribe();
       }
     };
-  }, [contactId, contactName, reloadCount]);
+  }, [contactId, contactName, currentUserId, reloadCount]);
 
   // listen to the other user's typing status
   useEffect(() => {
@@ -164,7 +164,7 @@ export default function Chat() {
 
     const unsubscribe = subscribeToTypingStatus(conversationId, (payload) => {
       // ignore my own typing events
-      if (payload.userId === CURRENT_USER_ID) return;
+      if (payload.userId === currentUserId) return;
 
       setOtherIsTyping(payload.isTyping);
 
@@ -189,18 +189,18 @@ export default function Chat() {
       }
       if (isTypingRef.current) {
         isTypingRef.current = false;
-        setTypingStatus(conversationId, CURRENT_USER_ID, false).catch(() => {});
+        setTypingStatus(conversationId, currentUserId, false).catch(() => {});
       }
       unsubscribe();
       setOtherIsTyping(false);
     };
-  }, [conversationId]);
+  }, [conversationId, currentUserId]);
 
   // send my typing status (not critical, so errors are ignored)
   const sendTypingStatus = async (isTyping: boolean) => {
     if (!conversationId) return;
     try {
-      await setTypingStatus(conversationId, CURRENT_USER_ID, isTyping);
+      await setTypingStatus(conversationId, currentUserId, isTyping);
     } catch {
       // typing indicator is only a bonus
     }
@@ -257,7 +257,7 @@ export default function Chat() {
     try {
       const row = await sendMessage({
         conversationId,
-        senderId: CURRENT_USER_ID,
+        senderId: currentUserId,
         kind: "text",
         text: trimmed,
       });
@@ -329,7 +329,7 @@ export default function Chat() {
       // save the photo message in Supabase
       const row = await sendMessage({
         conversationId,
-        senderId: CURRENT_USER_ID,
+        senderId: currentUserId,
         kind: "photo",
         uri: persistentFile.uri,
       });
@@ -399,7 +399,7 @@ export default function Chat() {
       // save the location message in Supabase
       const row = await sendMessage({
         conversationId,
-        senderId: CURRENT_USER_ID,
+        senderId: currentUserId,
         kind: "location",
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,

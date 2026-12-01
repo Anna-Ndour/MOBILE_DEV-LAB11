@@ -1,12 +1,52 @@
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Text, StyleSheet, Pressable, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
-import { CONTACTS } from "@/data/contacts";
+import { CONTACTS, type Contact } from "@/data/contacts";
+import { getUserById } from "@/services/database";
 
 export default function ContactDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const contact = CONTACTS.find((c) => c.id === id);
   const router = useRouter();
+  const staticContact = CONTACTS.find((c) => c.id === id) ?? null;
+  const [contact, setContact] = useState<Contact | null>(staticContact);
+  const [isLoading, setIsLoading] = useState(!staticContact && Boolean(id));
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+
+    const loadContact = async () => {
+      try {
+        const row = await getUserById(id);
+        if (!active) return;
+        if (row) {
+          setContact({
+            id: row.id,
+            name: row.name,
+            program: row.program ?? "DAUST Student",
+          });
+        }
+      } catch (error) {
+        console.warn("[ContactDetail] Could not load user from Supabase:", error);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void loadContact();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (isLoading) {
+    return (
+      <View style={styles.screen}>
+        <ActivityIndicator size="small" color="#1a5276" />
+      </View>
+    );
+  }
 
   if (!contact) {
     return (
@@ -21,7 +61,7 @@ export default function ContactDetail() {
       <Stack.Screen options={{ title: contact.name }} />
 
       <Image
-        source={`https://i.pravatar.cc/200?u=${contact.id}`}
+        source={`https://i.pravatar.cc/200?u=${encodeURIComponent(contact.id)}`}
         style={styles.avatar}
       />
       <Text style={styles.name}>{contact.name}</Text>
